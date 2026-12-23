@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>크리스마스 블록 퍼즐</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(ellipse at top, #1e3a5f 0%, #0b1a30 55%, #050b16 100%);
+    color: #f8fafc;
+    font-family: "Segoe UI", "Malgun Gothic", sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+  #snow { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 0; }
+  .wrap { display: flex; gap: 24px; align-items: flex-start; position: relative; z-index: 1; }
+  .boardBox { position: relative; }
+  /* 지팡이 사탕 테두리 */
+  #board {
+    display: block;
+    background: #0c1a2e;
+    border: 6px solid;
+    border-image: repeating-linear-gradient(45deg, #dc2626 0 10px, #fff 10px 20px) 6;
+    box-shadow: 0 0 40px rgba(255, 215, 120, 0.15);
+  }
+  /* 꼬마전구 줄 */
+  .lights {
+    position: absolute; left: -4px; right: -4px; top: -12px; height: 22px;
+    display: flex; justify-content: space-between; pointer-events: none; z-index: 2;
+  }
+  .lights::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 2px; background: #14532d;
+  }
+  .bulb {
+    width: 10px; height: 14px; margin-top: 4px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+    background: var(--c); box-shadow: 0 0 10px 2px var(--c);
+    animation: twinkle 1.2s infinite alternate; position: relative;
+  }
+  .bulb:nth-child(2n) { animation-delay: .6s; }
+  .bulb:nth-child(3n) { animation-duration: .9s; }
+  @keyframes twinkle { from { opacity: 1; } to { opacity: .35; box-shadow: none; } }
+  #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 10; }
+  .side { display: flex; flex-direction: column; gap: 9px; width: 196px; }
+  .title {
+    font-size: 19px; font-weight: 900; text-align: center; line-height: 1.2;
+    color: #fde68a; text-shadow: 0 0 10px rgba(253, 224, 71, .6), 0 2px 0 #b91c1c;
+  }
+  .panel {
+    background: rgba(20, 83, 45, 0.55); border: 1px solid #166534; border-top: 4px solid #f1f5f9;
+    border-radius: 10px; padding: 8px 12px; box-shadow: 0 4px 12px rgba(0,0,0,.3);
+  }
+  .panel h3 { font-size: 12px; color: #fcd34d; margin-bottom: 5px; letter-spacing: 1px; }
+  .panel .val { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .row2 { display: flex; gap: 10px; }
+  .row2 .panel { flex: 1; }
+  #next { display: block; margin: 0 auto; }
+  .bar { height: 10px; background: #0b1a30; border-radius: 5px; overflow: hidden; }
+  #riseFill { height: 100%; width: 0; background: repeating-linear-gradient(45deg, #dc2626 0 6px, #fca5a5 6px 12px); }
+  #riseFill.slow { background: #60a5fa; }
+  #riseFill.danger { animation: danger .25s infinite alternate; }
+  @keyframes danger { to { filter: brightness(1.8); } }
+  .status { font-size: 12px; margin-top: 5px; min-height: 16px; color: #93c5fd; }
+  .help { font-size: 12px; line-height: 1.65; color: #d1fae5; }
+  .help b { color: #fde68a; }
+  .help hr { border: none; border-top: 1px dashed #4ade80; margin: 5px 0; opacity: .5; }
+  #overlay {
+    position: absolute; inset: 0;
+    background: rgba(5, 11, 22, 0.8);
+    display: none; flex-direction: column; justify-content: center; align-items: center; gap: 14px;
+    border-radius: 4px;
+  }
+  #overlay.show { display: flex; }
+  #overlay h2 { font-size: 30px; color: #fca5a5; text-shadow: 0 0 12px #dc2626; }
+  #overlay p { font-size: 18px; }
+  #overlay button {
+    padding: 10px 28px; font-size: 16px; font-weight: 700;
+    background: #16a34a; color: #fff; border: 2px solid #fde68a; border-radius: 8px; cursor: pointer;
+  }
+  #overlay button:hover { background: #15803d; }
+  #pauseBtn {
+    width: 100%; padding: 9px; font-size: 15px; font-weight: 700;
+    background: #b91c1c; color: #fff; border: 2px solid #fde68a; border-radius: 10px; cursor: pointer;
+  }
+  #pauseBtn:hover { background: #991b1b; }
+  #pauseBtn.on { background: #16a34a; }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div class="wrap" id="wrap">
+  <div class="boardBox">
+    <div class="lights" id="lights"></div>
+    <canvas id="board" width="300" height="600"></canvas>
+    <div id="overlay">
+      <h2 id="ovTitle">GAME OVER</h2>
+      <p id="ovText">최종 점수: 0</p>
+      <button id="restartBtn">다시 시작</button>
+    </div>
+  </div>
+  <div class="side">
+    <div class="title">🎄 Christmas<br>Block Puzzle 🎅</div>
+    <div class="panel"><h3>NEXT</h3><canvas id="next" width="120" height="100"></canvas></div>
+    <div class="panel"><h3>SCORE</h3><div class="val" id="score">0</div></div>
+    <div class="row2">
+      <div class="panel"><h3>LINES</h3><div class="val" id="lines">0</div></div>
+      <div class="panel"><h3>LEVEL</h3><div class="val" id="level">1</div></div>
+    </div>
+    <div class="panel">
+      <h3>⬆ 차오름</h3>
+      <div class="bar"><div id="riseFill"></div></div>
+      <div class="status" id="status"></div>
+    </div>
+    <button id="pauseBtn">⏸ 일시정지</button>
+    <div class="panel help">
+      <b>← →</b> 이동 · <b>↑</b> 회전<br>
+      <b>↓</b> 빠르게 내리기<br>
+      <b>Space</b> 즉시 내리기 · <b>P</b> 정지
+      <hr>
+      <b>아이템 칸</b>이 든 줄을 지우면 발동<br>
+      💣 주변 폭파<br>
+      ⚡ 세로 한 줄 삭제<br>
+      🌈 같은 과일 전부 삭제<br>
+      ⏳ 10초간 느려짐
+    </div>
+  </div>
+</div>
+<canvas id="fx"></canvas>
+
+<script>
+const COLS = 10, ROWS = 20, SIZE = 30;
+// 키를 누르고 있을 때의 반복 속도 (브라우저 기본 키 반복은 느려서 직접 처리)
+const DAS = 110;        // 좌우 키를 누른 뒤 연속 이동이 시작되기까지(ms)
+const ARR = 28;         // 연속 이동 간격(ms)
+const SOFT_DROP = 25;   // ↓ 누르고 있을 때 한 칸 내려가는 간격(ms)
+const ITEM_CHANCE = 0.2;    // 새 블록에 아이템 칸이 들어갈 확률
+const GARBAGE_ITEM_CHANCE = 0.3; // 차오르는 줄에 아이템이 섞일 확률
+const SLOW_MS = 10000;
+
+const held = { left: false, right: false, down: false };
+let lastDir = 0, dasTimer = 0, arrTimer = 0, softTimer = 0;
+const board = document.getElementById('board');
+const ctx = board.getContext('2d');
+const nextCanvas = document.getElementById('next');
+const nctx = nextCanvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const wrap = document.getElementById('wrap');
+const fx = document.getElementById('fx');
+const fctx = fx.getContext('2d');
+
+// 칸 값 = 블록종류(1~8) + 아이템번호 × 10   예) 23 = 🍊블록에 ⚡아이템
+const COLORS = [null, '#38bdf8', '#2563eb', '#b45309', '#eab308', '#16a34a', '#c026d3', '#dc2626', '#94a3b8'];
+// 블록 아이콘 (크리스마스): I ❄️  J 🧦  L 🍪  O ⭐  S 🎄  T 🎁  Z 🎅  / 차오르는 줄 🧊
+const FRUITS = [null, '❄️', '🧦', '🍪', '⭐', '🎄', '🎁', '🎅', '🧊'];
+const ITEMS = [null,
+  { icon: '💣', label: '💣 BOOM!',    colors: ['#fff7c2', '#ff4d00'] },
+  { icon: '⚡', label: '⚡ 번개!',     colors: ['#ffffff', '#facc15'] },
+  { icon: '🌈', label: '🌈 RAINBOW!', colors: ['#f0abfc', '#22d3ee'] },
+  { icon: '⏳', label: '⏳ SLOW!',     colors: ['#e0f2fe', '#3b82f6'] },
+];
+const GARBAGE = 8;
+const typeOf = v => v % 10;
+const itemOf = v => Math.floor(v / 10);
+const EMOJI_FONT = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+const SHAPES = [
+  null,
+  [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]], // I
+  [[2,0,0],[2,2,2],[0,0,0]],                 // J
+  [[0,0,3],[3,3,3],[0,0,0]],                 // L
+  [[4,4],[4,4]],                             // O
+  [[0,5,5],[5,5,0],[0,0,0]],                 // S
+  [[0,6,0],[6,6,6],[0,0,0]],                 // T
+  [[7,7,0],[0,7,7],[0,0,0]],                 // Z
+];
+const LINE_SCORES = [0, 100, 300, 500, 800];
+
+let grid, piece, nextShape, score, lines, level, dropInterval, dropCounter, lastTime, gameOver, paused, bag = [];
+let riseTimer = 0, slowUntil = 0;
+
+/* ---------- 블록 스프라이트 (미리 그려두고 재사용) ---------- */
+const spriteCache = {};
+function blockSprite(v, size) {
+  const key = v + '_' + size;
+  if (spriteCache[key]) return spriteCache[key];
+  const type = typeOf(v), item = itemOf(v);
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, size);
+  grad.addColorStop(0, COLORS[type]);
+  grad.addColorStop(1, shade(COLORS[type], -0.35));
+  g.fillStyle = grad;
+  roundRect(g, 1, 1, size - 2, size - 2, size * 0.18);
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.28)';
+  roundRect(g, 3, 2, size - 6, size * 0.28, size * 0.12);
+  g.fill();
+  if (item) {
+    g.strokeStyle = '#fde047';
+    g.lineWidth = Math.max(2, size * 0.09);
+    roundRect(g, 2, 2, size - 4, size - 4, size * 0.18);
+    g.stroke();
+  }
+  g.font = Math.floor(size * (item ? 0.66 : 0.62)) + 'px ' + EMOJI_FONT;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(item ? ITEMS[item].icon : FRUITS[type], size / 2, size / 2 + size * 0.04);
+  return (spriteCache[key] = c);
+}
+function iconSprite(v) {
+  const key = 'f' + v;
+  if (spriteCache[key]) return spriteCache[key];
+  const s = 48, c = document.createElement('canvas');
+  c.width = c.height = s;
+  const g = c.getContext('2d');
+  g.font = Math.floor(s * 0.8) + 'px ' + EMOJI_FONT;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(itemOf(v) ? ITEMS[itemOf(v)].icon : FRUITS[typeOf(v)], s / 2, s / 2 + 2);
+  return (spriteCache[key] = c);
+}
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = v => Math.max(0, Math.min(255, Math.round(v + v * amt)));
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+
+/* ---------- 게임 로직 ---------- */
+const rand = (a, b) => a + Math.random() * (b - a);
+const randInt = n => Math.floor(Math.random() * n);
+const randomItem = () => 1 + randInt(ITEMS.length - 1);
+
+function emptyGrid() {
+  return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+}
+
+// 7개 블록을 섞어서 순서대로 꺼내는 방식 (같은 블록 편중 방지)
+function randomType() {
+  if (bag.length === 0) {
+    bag = [1, 2, 3, 4, 5, 6, 7];
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = randInt(i + 1);
+      [bag[i], bag[j]] = [bag[j], bag[i]];
+    }
+  }
+  return bag.pop();
+}
+
+// 다음 블록 모양 생성 (일정 확률로 칸 하나에 아이템을 심는다)
+function makeShape() {
+  const type = randomType();
+  const shape = SHAPES[type].map(row => row.slice());
+  if (Math.random() < ITEM_CHANCE) {
+    const cells = [];
+    shape.forEach((row, y) => row.forEach((v, x) => { if (v) cells.push([x, y]); }));
+    const [x, y] = cells[randInt(cells.length)];
+    shape[y][x] = type + randomItem() * 10;
+  }
+  return shape;
+}
+
+function createPiece(shape) {
+  return { shape, x: Math.floor((COLS - shape[0].length) / 2), y: shape.length === 4 ? -1 : 0 };
+}
+
+function collides(shape, ox, oy) {
+  for (let y = 0; y < shape.length; y++) {
+    for (let x = 0; x < shape[y].length; x++) {
+      if (!shape[y][x]) continue;
+      const nx = ox + x, ny = oy + y;
+      if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+      if (ny >= 0 && grid[ny][nx]) return true;
+    }
+  }
+  return false;
+}
+
+function rotate(shape) {
+  const n = shape.length;
+  const r = Array.from({ length: n }, () => Array(n).fill(0));
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++)
+      r[x][n - 1 - y] = shape[y][x];
+  return r;
+}
+
+function tryRotate() {
+  const rotated = rotate(piece.shape);
+  // 벽에 붙어 있을 때 옆으로 밀어서 회전 시도 (간단한 월킥)
+  for (const dx of [0, -1, 1, -2, 2]) {
+    if (!collides(rotated, piece.x + dx, piece.y)) {
+      piece.shape = rotated;
+      piece.x += dx;
+      return;
+    }
+  }
+}
+
+function move(dx) {
+  if (!collides(piece.shape, piece.x + dx, piece.y)) piece.x += dx;
+}
+
+function softDrop() {
+  if (!collides(piece.shape, piece.x, piece.y + 1)) {
+    piece.y++;
+    score += 1;
+  } else {
+    lockPiece();
+  }
+  dropCounter = 0;
+}
+
+function hardDrop() {
+  let dist = 0;
+  while (!collides(piece.shape, piece.x, piece.y + 1)) { piece.y++; dist++; }
+  score += dist * 2;
+  lockPiece();
+  dropCounter = 0;
+}
+
+function lockPiece() {
+  let topOut = false;
+  piece.shape.forEach((row, y) => row.forEach((v, x) => {
+    if (!v) return;
+    const gy = piece.y + y;
+    if (gy < 0) topOut = true;
+    else grid[gy][piece.x + x] = v;
+  }));
+  piece = null;
+  if (topOut) return endGame();
+
+  const full = [];
+  for (let y = 0; y < ROWS; y++) if (grid[y].every(v => v)) full.push(y);
+  if (full.length) {
+    // 효과는 화면 위에서 계속 재생되고, 줄은 즉시 지워서 다음 블록이 바로 나온다
+    triggerClearFx(full);
+    applyItems(full);
+    clearRows(full);
+  } else {
+    spawn();
+  }
+  updateHUD();
+}
+
+// 지워지는 줄 안에 있는 아이템 발동 (아이템이 다른 아이템을 건드리면 연쇄 발동)
+function applyItems(fullRows) {
+  const fullSet = new Set(fullRows);
+  const queue = [], done = new Set();
+  let removed = 0;
+  const enqueue = (x, y, v) => {
+    if (itemOf(v) && !done.has(y * COLS + x)) { done.add(y * COLS + x); queue.push({ x, y, v }); }
+  };
+  const zap = (x, y) => {
+    if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return;
+    const v = grid[y][x];
+    if (!v) return;
+    enqueue(x, y, v);
+    if (fullSet.has(y)) return; // 지워질 줄은 어차피 사라짐
+    grid[y][x] = 0;
+    removed++;
+    cellBurst(x, y, v);
+  };
+  fullRows.forEach(y => grid[y].forEach((v, x) => enqueue(x, y, v)));
+
+  let textIdx = 0;
+  while (queue.length) {
+    const it = queue.shift();
+    const item = itemOf(it.v), type = typeOf(it.v);
+    switch (item) {
+      case 1: // 💣 폭탄: 주변 5×5 (모서리 제외)
+        for (let dy = -2; dy <= 2; dy++)
+          for (let dx = -2; dx <= 2; dx++)
+            if (Math.abs(dx) + Math.abs(dy) <= 3) zap(it.x + dx, it.y + dy);
+        explosionFx(it.x, it.y);
+        break;
+      case 2: // ⚡ 번개: 세로 한 줄 전부
+        for (let y = 0; y < ROWS; y++) zap(it.x, y);
+        lightningFx(it.x);
+        break;
+      case 3: // 🌈 무지개: 같은 종류 블록 전부
+        for (let y = 0; y < ROWS; y++)
+          for (let x = 0; x < COLS; x++)
+            if (grid[y][x] && typeOf(grid[y][x]) === type) zap(x, y);
+        rainbowFx();
+        break;
+      case 4: // ⏳ 슬로우
+        slowUntil = performance.now() + SLOW_MS;
+        flash = { a: 0.3, color: '80,160,255' };
+        break;
+    }
+    itemText(item, textIdx++);
+  }
+  score += removed * 20 * level;
+}
+
+function clearRows(rows) {
+  rows.forEach(y => {
+    grid.splice(y, 1);
+    grid.unshift(Array(COLS).fill(0));
+  });
+  const cleared = rows.length;
+  score += LINE_SCORES[cleared] * level;
+  lines += cleared;
+  level = Math.floor(lines / 10) + 1;
+  dropInterval = Math.max(70, 650 - (level - 1) * 60);
+  riseTimer = Math.max(0, riseTimer - cleared * 1500); // 줄을 지우면 차오름이 늦춰진다
+  updateHUD();
+  spawn();
+}
+
+/* ---------- 밑에서 차오르는 줄 ---------- */
+function riseInterval() {
+  // 레벨 1: 8초마다 → 레벨당 0.7초씩 빨라져 최소 3초
+  return Math.max(3000, 8000 - (level - 1) * 700);
+}
+
+function riseUp() {
+  const row = Array(COLS).fill(GARBAGE);
+  const hole = randInt(COLS);
+  row[hole] = 0;
+  if (Math.random() < GARBAGE_ITEM_CHANCE) {
+    let c = randInt(COLS - 1);
+    if (c >= hole) c++;
+    row[c] = GARBAGE + randomItem() * 10;
+  }
+  const overflow = grid[0].some(v => v);
+  grid.shift();
+  grid.push(row);
+  riseFx();
+  if (overflow) return endGame();
+  if (piece && collides(piece.shape, piece.x, piece.y)) {
+    piece.y--;
+    if (collides(piece.shape, piece.x, piece.y)) endGame();
+  }
+}
+
+function spawn() {
+  piece = createPiece(nextShape);
+  nextShape = makeShape();
+  if (collides(piece.shape, piece.x, piece.y)) return endGame();
+  drawNext();
+}
+
+function endGame() {
+  gameOver = true;
+  piece = null;
+  updateHUD();
+  document.getElementById('ovTitle').textContent = 'GAME OVER';
+  document.getElementById('ovText').textContent = '최종 점수: ' + score.toLocaleString();
+  document.getElementById('restartBtn').style.display = '';
+  overlay.classList.add('show');
+}
+
+function updateHUD() {
+  document.getElementById('score').textContent = score.toLocaleString();
+  document.getElementById('lines').textContent = lines;
+  document.getElementById('level').textContent = level;
+}
+
+function updateSideStatus() {
+  const slowLeft = slowUntil - performance.now();
+  const fill = document.getElementById('riseFill');
+  fill.style.width = Math.min(100, riseTimer / riseInterval() * 100) + '%';
+  fill.classList.toggle('slow', slowLeft > 0);
+  fill.classList.toggle('danger', slowLeft <= 0 && riseInterval() - riseTimer < 2000);
+  document.getElementById('status').textContent =
+    slowLeft > 0 ? `⏳ 슬로우 ${(slowLeft / 1000).toFixed(1)}초 (차오름 멈춤)` : '';
+}
+
+/* ---------- 보드 그리기 ---------- */
+function drawCell(c, x, y, v, size, alpha = 1) {
+  c.globalAlpha = alpha;
+  c.drawImage(blockSprite(v, size), x * size, y * size);
+  c.globalAlpha = 1;
+}
+
+function draw() {
+  const now = performance.now();
+  const bg = ctx.createLinearGradient(0, 0, 0, board.height);
+  bg.addColorStop(0, '#0c1a2e');
+  bg.addColorStop(1, '#13283f');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, board.width, board.height);
+
+  // 판 안에도 은은하게 내리는 눈
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  boardFlakes.forEach(f => {
+    f.y += f.s; f.x += Math.sin((now / 900) + f.p) * 0.3;
+    if (f.y > board.height) { f.y = -4; f.x = Math.random() * board.width; }
+    ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // 격자선
+  ctx.strokeStyle = 'rgba(148,197,255,0.07)';
+  ctx.lineWidth = 1;
+  for (let x = 1; x < COLS; x++) { ctx.beginPath(); ctx.moveTo(x * SIZE + .5, 0); ctx.lineTo(x * SIZE + .5, ROWS * SIZE); ctx.stroke(); }
+  for (let y = 1; y < ROWS; y++) { ctx.beginPath(); ctx.moveTo(0, y * SIZE + .5); ctx.lineTo(COLS * SIZE, y * SIZE + .5); ctx.stroke(); }
+
+  // 차오르기 직전 경고 (바닥이 붉게 깜빡임)
+  const left = riseInterval() - riseTimer;
+  if (!gameOver && left < 2000 && slowUntil < now) {
+    const a = (0.25 + 0.2 * Math.sin(now / 60)) * (1 - left / 2000);
+    const g = ctx.createLinearGradient(0, ROWS * SIZE - 120, 0, ROWS * SIZE);
+    g.addColorStop(0, 'rgba(239,68,68,0)');
+    g.addColorStop(1, `rgba(239,68,68,${a + 0.2})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, ROWS * SIZE - 120, COLS * SIZE, 120);
+  }
+
+  const pulse = 0.5 + 0.5 * Math.sin(now / 120);
+  grid.forEach((row, y) => row.forEach((v, x) => {
+    if (!v) return;
+    drawCell(ctx, x, y, v, SIZE);
+    if (itemOf(v)) glowCell(x, y, pulse);
+  }));
+
+  if (piece && !gameOver) {
+    // 착지 위치 미리보기 (고스트)
+    let gy = piece.y;
+    while (!collides(piece.shape, piece.x, gy + 1)) gy++;
+    piece.shape.forEach((row, y) => row.forEach((v, x) => {
+      if (v && gy + y >= 0) drawCell(ctx, piece.x + x, gy + y, v, SIZE, 0.22);
+    }));
+    piece.shape.forEach((row, y) => row.forEach((v, x) => {
+      if (!v || piece.y + y < 0) return;
+      drawCell(ctx, piece.x + x, piece.y + y, v, SIZE);
+      if (itemOf(v)) glowCell(piece.x + x, piece.y + y, pulse);
+    }));
+  }
+
+  // 슬로우 중에는 보드에 푸른 기운
+  if (slowUntil > now) {
+    ctx.fillStyle = 'rgba(96,165,250,0.08)';
+    ctx.fillRect(0, 0, board.width, board.height);
+  }
+}
+
+function glowCell(x, y, pulse) {
+  ctx.save();
+  ctx.shadowColor = '#fde047';
+  ctx.shadowBlur = 8 + 10 * pulse;
+  ctx.strokeStyle = `rgba(253,224,71,${0.4 + 0.6 * pulse})`;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x * SIZE + 1.5, y * SIZE + 1.5, SIZE - 3, SIZE - 3);
+  ctx.restore();
+}
+
+function drawNext() {
+  nctx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+  const shape = nextShape;
+  // 실제 블록이 차지하는 영역만 계산해서 가운데 정렬
+  let minX = 9, maxX = -1, minY = 9, maxY = -1;
+  shape.forEach((row, y) => row.forEach((v, x) => {
+    if (v) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  }));
+  const s = 26;
+  const w = (maxX - minX + 1) * s, h = (maxY - minY + 1) * s;
+  const ox = (nextCanvas.width - w) / 2, oy = (nextCanvas.height - h) / 2;
+  nctx.save();
+  nctx.translate(ox, oy);
+  shape.forEach((row, y) => row.forEach((v, x) => {
+    if (v) drawCell(nctx, x - minX, y - minY, v, s);
+  }));
+  nctx.restore();
+}
+
+/* ---------- 크리스마스 배경: 눈 내리기 + 꼬마전구 ---------- */
+const snowCanvas = document.getElementById('snow');
+const sctx = snowCanvas.getContext('2d');
+let snowflakes = [];
+const boardFlakes = Array.from({ length: 30 }, () => ({
+  x: Math.random() * 300, y: Math.random() * 600, r: Math.random() * 1.6 + 0.6, s: Math.random() * 0.4 + 0.2, p: Math.random() * 6,
+}));
+
+function resizeSnow() {
+  const d = window.devicePixelRatio || 1;
+  snowCanvas.width = innerWidth * d;
+  snowCanvas.height = innerHeight * d;
+  sctx.setTransform(d, 0, 0, d, 0, 0);
+  const count = Math.round(innerWidth * innerHeight / 9000);
+  snowflakes = Array.from({ length: count }, () => ({
+    x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+    r: Math.random() * 2.6 + 0.8, s: Math.random() * 0.9 + 0.3, p: Math.random() * 6,
+  }));
+}
+addEventListener('resize', resizeSnow);
+resizeSnow();
+
+function drawSnow(k) {
+  const now = performance.now();
+  sctx.clearRect(0, 0, innerWidth, innerHeight);
+  // 바닥에 쌓인 눈더미
+  sctx.fillStyle = 'rgba(241,245,249,0.9)';
+  sctx.beginPath();
+  sctx.moveTo(0, innerHeight);
+  for (let x = 0; x <= innerWidth; x += 40) sctx.lineTo(x, innerHeight - 26 - Math.sin(x / 90) * 10 - Math.sin(x / 37) * 4);
+  sctx.lineTo(innerWidth, innerHeight);
+  sctx.fill();
+  snowflakes.forEach(f => {
+    f.y += f.s * k;
+    f.x += Math.sin(now / 1000 + f.p) * 0.4 * k;
+    if (f.y > innerHeight) { f.y = -5; f.x = Math.random() * innerWidth; }
+    sctx.fillStyle = `rgba(255,255,255,${0.35 + f.r / 6})`;
+    sctx.beginPath(); sctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); sctx.fill();
+  });
+}
+
+// 판 위쪽 꼬마전구
+(() => {
+  const colors = ['#ef4444', '#22c55e', '#facc15', '#3b82f6', '#f472b6'];
+  const lights = document.getElementById('lights');
+  for (let i = 0; i < 14; i++) {
+    const b = document.createElement('div');
+    b.className = 'bulb';
+    b.style.setProperty('--c', colors[i % colors.length]);
+    lights.appendChild(b);
+  }
+})();
+
+/* ---------- 이펙트 (불기둥 / 물기둥 / 아이템) ---------- */
+let particles = [], emitters = [], rings = [], beams = [], texts = [], bolts = [];
+let shake = 0, flash = null;
+
+function resizeFx() {
+  const d = window.devicePixelRatio || 1;
+  fx.width = innerWidth * d;
+  fx.height = innerHeight * d;
+  fctx.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', resizeFx);
+resizeFx();
+
+function boardOrigin() {
+  const r = board.getBoundingClientRect();
+  return { bx: r.left + board.clientLeft, by: r.top + board.clientTop };
+}
+function cellCenter(x, y) {
+  const { bx, by } = boardOrigin();
+  return [bx + x * SIZE + SIZE / 2, by + y * SIZE + SIZE / 2];
+}
+
+function triggerClearFx(rows) {
+  const n = rows.length;
+  // 4줄이면 불+물 동시, 아니면 무작위로 하나
+  const kinds = n >= 4 ? ['fire', 'water'] : [Math.random() < 0.5 ? 'fire' : 'water'];
+  const { bx, by } = boardOrigin();
+
+  rows.forEach(row => {
+    const cy = by + row * SIZE + SIZE / 2;
+    kinds.forEach(kind => beams.push({ kind, y: cy, x0: bx, x1: bx + COLS * SIZE, life: 1 }));
+
+    for (let col = 0; col < COLS; col++) {
+      const cx = bx + col * SIZE + SIZE / 2;
+      // 과일이 튀어나감
+      particles.push({
+        kind: 'fruit', v: grid[row][col], x: cx, y: cy,
+        vx: rand(-5, 5), vy: rand(-13, -6), g: 0.45, drag: 0.99,
+        rot: 0, vr: rand(-0.25, 0.25), life: 100, max: 100, size: rand(26, 40),
+      });
+      kinds.forEach(kind => emitters.push({
+        kind, x: cx, y: cy, t: 0,
+        delay: Math.abs(col - 4.5) * 1.6,          // 가운데부터 바깥으로 퍼지며 솟아오름
+        dur: kind === 'fire' ? 34 : 26,
+        power: rand(0.75, 1.35) * (1 + (n - 1) * 0.18), // 많이 지울수록 더 높이
+      }));
+    }
+    if (kinds.includes('water')) {
+      rings.push({ x: bx + COLS * SIZE / 2, y: cy, r: 10, life: 1, speed: 9 });
+      rings.push({ x: bx + COLS * SIZE / 2, y: cy, r: 0, life: 1.25, speed: 6 });
+    }
+  });
+
+  const labels = ['', 'HO HO!', 'JINGLE!', 'MERRY!!', 'MERRY CHRISTMAS!!'];
+  texts.push({
+    text: labels[n], sub: '+' + (LINE_SCORES[n] * level).toLocaleString(),
+    x: bx + COLS * SIZE / 2, y: by + rows[0] * SIZE - 20, life: 1, big: n >= 4,
+    colors: kinds[0] === 'fire' ? ['#fff7c2', '#ff6a00'] : ['#e0f7ff', '#1e90ff'],
+  });
+  shake = Math.max(shake, 4 + n * 4);
+  flash = { a: 0.15 + n * 0.08, color: kinds.length > 1 ? '255,255,255' : kinds[0] === 'fire' ? '255,140,40' : '80,190,255' };
+}
+
+// 아이템으로 지워진 칸 하나가 터지는 효과
+function cellBurst(x, y, v) {
+  const [cx, cy] = cellCenter(x, y);
+  particles.push({
+    kind: 'fruit', v, x: cx, y: cy,
+    vx: rand(-6, 6), vy: rand(-12, -4), g: 0.45, drag: 0.99,
+    rot: 0, vr: rand(-0.3, 0.3), life: 90, max: 90, size: rand(24, 36),
+  });
+  for (let i = 0; i < 6; i++) {
+    const a = rand(0, Math.PI * 2), s = rand(2, 6);
+    particles.push({ kind: 'spark', hue: rand(0, 360), x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+      g: 0.1, drag: 0.94, life: rand(20, 35), max: 35, size: rand(2, 4) });
+  }
+}
+
+function explosionFx(x, y) {
+  const [cx, cy] = cellCenter(x, y);
+  for (let i = 0; i < 140; i++) {
+    const a = rand(0, Math.PI * 2), s = rand(2, 13);
+    particles.push({ kind: 'fire', x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+      g: -0.03, drag: 0.92, life: rand(25, 50), max: 50, size: rand(8, 18) });
+  }
+  rings.push({ x: cx, y: cy, r: 5, life: 1, speed: 12, color: '255,180,60', round: true });
+  shake = Math.max(shake, 16);
+  flash = { a: 0.35, color: '255,150,50' };
+}
+
+function lightningFx(x) {
+  const { bx, by } = boardOrigin();
+  const cx = bx + x * SIZE + SIZE / 2;
+  bolts.push({ x: cx, y0: by - 150, y1: by + ROWS * SIZE, life: 1 });
+  for (let y = 0; y < ROWS; y += 2) {
+    for (let i = 0; i < 4; i++) {
+      const a = rand(0, Math.PI * 2), s = rand(2, 7);
+      particles.push({ kind: 'spark', hue: 55, x: cx, y: by + y * SIZE, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        g: 0.15, drag: 0.95, life: rand(20, 40), max: 40, size: rand(2, 4) });
+    }
+  }
+  shake = Math.max(shake, 10);
+  flash = { a: 0.4, color: '255,255,200' };
+}
+
+function rainbowFx() {
+  const { bx, by } = boardOrigin();
+  for (let i = 0; i < 160; i++) {
+    particles.push({ kind: 'spark', hue: rand(0, 360), x: bx + rand(0, COLS * SIZE), y: by + ROWS * SIZE + 10,
+      vx: rand(-1.5, 1.5), vy: rand(-18, -8), g: 0.25, drag: 0.98, life: rand(50, 80), max: 80, size: rand(3, 6) });
+  }
+  flash = { a: 0.25, color: '255,200,255' };
+}
+
+function riseFx() {
+  const { bx, by } = boardOrigin();
+  for (let i = 0; i < 40; i++) {
+    particles.push({ kind: 'dust', x: bx + rand(0, COLS * SIZE), y: by + ROWS * SIZE,
+      vx: rand(-2, 2), vy: rand(-4, -1), g: 0.08, drag: 0.96, life: rand(25, 45), max: 45, size: rand(3, 7) });
+  }
+  shake = Math.max(shake, 6);
+  flash = { a: 0.12, color: '239,68,68' };
+}
+
+function itemText(item, idx) {
+  const { bx, by } = boardOrigin();
+  texts.push({ text: ITEMS[item].label, sub: '', x: bx + COLS * SIZE / 2, y: by + 140 + idx * 55,
+    life: 1, big: true, colors: ITEMS[item].colors });
+}
+
+function emit(e, k) {
+  const count = Math.round(3 * k);
+  for (let i = 0; i < count; i++) {
+    if (e.kind === 'fire') {
+      particles.push({
+        kind: 'fire', x: e.x + rand(-11, 11), y: e.y + rand(-6, 6),
+        vx: rand(-0.7, 0.7), vy: rand(-15, -8) * e.power, g: -0.08, drag: 0.955,
+        life: rand(30, 55), max: 55, size: rand(7, 14),
+      });
+    } else {
+      const foam = Math.random() < 0.15;
+      particles.push({
+        kind: foam ? 'foam' : 'water', x: e.x + rand(-9, 9), y: e.y,
+        vx: rand(-1.8, 1.8), vy: rand(-21, -12) * e.power, g: 0.6, drag: 0.99,
+        life: rand(60, 90), max: 90, size: foam ? rand(4, 7) : rand(2.5, 5),
+      });
+    }
+  }
+}
+
+function fireColor(r) {
+  if (r > 0.72) return [255, 250, 210];
+  if (r > 0.5) return [255, 210, 70];
+  if (r > 0.28) return [255, 120, 25];
+  return [200, 40, 40];
+}
+
+function updateFx(k) {
+  emitters = emitters.filter(e => {
+    e.t += k;
+    if (e.t < e.delay) return true;
+    emit(e, k);
+    return e.t < e.delay + e.dur;
+  });
+
+  particles = particles.filter(p => {
+    p.vx *= Math.pow(p.drag, k);
+    p.vy *= Math.pow(p.drag, k);
+    p.vy += p.g * k;
+    p.x += p.vx * k;
+    p.y += p.vy * k;
+    if (p.rot !== undefined) p.rot += p.vr * k;
+    p.life -= k;
+    return p.life > 0 && p.y < innerHeight + 60;
+  });
+
+  rings = rings.filter(r => { r.r += r.speed * k; r.life -= 0.022 * k; return r.life > 0; });
+  beams = beams.filter(b => { b.life -= 0.03 * k; return b.life > 0; });
+  bolts = bolts.filter(b => { b.life -= 0.035 * k; return b.life > 0; });
+  texts = texts.filter(t => { t.life -= 0.012 * k; t.y -= 0.6 * k; return t.life > 0; });
+  if (flash) { flash.a -= 0.025 * k; if (flash.a <= 0) flash = null; }
+
+  shake *= Math.pow(0.88, k);
+  if (shake < 0.3) shake = 0;
+  wrap.style.transform = shake ? `translate(${rand(-shake, shake)}px, ${rand(-shake, shake)}px)` : '';
+}
+
+function drawFx() {
+  fctx.clearRect(0, 0, innerWidth, innerHeight);
+
+  if (flash) {
+    fctx.fillStyle = `rgba(${flash.color},${Math.max(0, flash.a)})`;
+    fctx.fillRect(0, 0, innerWidth, innerHeight);
+  }
+
+  // 줄 위치의 빛줄기
+  beams.forEach(b => {
+    const h = SIZE * (0.6 + (1 - b.life) * 2.2);
+    const g = fctx.createLinearGradient(0, b.y - h, 0, b.y + h);
+    const c = b.kind === 'fire' ? '255,150,40' : '90,200,255';
+    g.addColorStop(0, `rgba(${c},0)`);
+    g.addColorStop(0.5, `rgba(${c},${0.85 * b.life})`);
+    g.addColorStop(1, `rgba(${c},0)`);
+    fctx.fillStyle = g;
+    fctx.fillRect(b.x0 - 80 * (1 - b.life) - 20, b.y - h, b.x1 - b.x0 + 160 * (1 - b.life) + 40, h * 2);
+    fctx.fillStyle = `rgba(255,255,255,${b.life})`;
+    fctx.fillRect(b.x0 - 20, b.y - 2 * b.life, b.x1 - b.x0 + 40, 4 * b.life);
+  });
+
+  // 물결 고리 / 폭발 충격파
+  rings.forEach(r => {
+    fctx.strokeStyle = `rgba(${r.color || '150,220,255'},${Math.min(1, r.life)})`;
+    fctx.lineWidth = (r.round ? 6 : 3) * Math.min(1, r.life);
+    fctx.beginPath();
+    fctx.ellipse(r.x, r.y, r.r, r.round ? r.r : r.r * 0.28, 0, 0, Math.PI * 2);
+    fctx.stroke();
+  });
+
+  // 물기둥 / 먼지
+  fctx.lineCap = 'round';
+  particles.forEach(p => {
+    const a = Math.min(1, p.life / 25);
+    if (p.kind === 'foam') {
+      fctx.fillStyle = `rgba(240,250,255,${0.9 * a})`;
+      fctx.beginPath(); fctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); fctx.fill();
+    } else if (p.kind === 'water') {
+      fctx.strokeStyle = `rgba(60,170,255,${0.85 * a})`;
+      fctx.lineWidth = p.size * 2;
+      fctx.beginPath();
+      fctx.moveTo(p.x - p.vx * 1.6, p.y - p.vy * 1.6);
+      fctx.lineTo(p.x, p.y);
+      fctx.stroke();
+      fctx.fillStyle = `rgba(220,245,255,${0.8 * a})`;
+      fctx.beginPath(); fctx.arc(p.x - p.size * 0.3, p.y - p.size * 0.3, p.size * 0.45, 0, Math.PI * 2); fctx.fill();
+    } else if (p.kind === 'dust') {
+      fctx.fillStyle = `rgba(156,163,175,${0.6 * a})`;
+      fctx.beginPath(); fctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); fctx.fill();
+    }
+  });
+
+  // 불 / 불꽃 / 번개 (빛이 겹치면 더 밝아지도록 lighter 합성)
+  fctx.globalCompositeOperation = 'lighter';
+  particles.forEach(p => {
+    const r = p.life / p.max;
+    if (p.kind === 'fire') {
+      const [cr, cg, cb] = fireColor(r);
+      fctx.fillStyle = `rgba(${cr},${cg},${cb},${Math.min(1, r * 1.3) * 0.75})`;
+      fctx.beginPath();
+      fctx.arc(p.x, p.y, p.size * (0.35 + 0.65 * r), 0, Math.PI * 2);
+      fctx.fill();
+    } else if (p.kind === 'spark') {
+      fctx.fillStyle = `hsla(${p.hue},100%,65%,${Math.min(1, r * 1.5)})`;
+      fctx.beginPath();
+      fctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      fctx.fill();
+    }
+  });
+  bolts.forEach(b => {
+    if (Math.random() < 0.25) return; // 번쩍번쩍 깜빡임
+    const pts = [];
+    for (let y = b.y0; y <= b.y1; y += 22) pts.push([b.x + rand(-12, 12), y]);
+    [[22, 0.18], [9, 0.5], [3, 1]].forEach(([w, a]) => {
+      fctx.strokeStyle = `rgba(255,245,150,${a * b.life})`;
+      fctx.lineWidth = w;
+      fctx.lineJoin = 'round';
+      fctx.beginPath();
+      pts.forEach(([x, y], i) => i ? fctx.lineTo(x, y) : fctx.moveTo(x, y));
+      fctx.stroke();
+    });
+  });
+  fctx.globalCompositeOperation = 'source-over';
+
+  // 튀어나가는 과일 / 아이템
+  particles.forEach(p => {
+    if (p.kind !== 'fruit') return;
+    fctx.save();
+    fctx.globalAlpha = Math.min(1, p.life / 30);
+    fctx.translate(p.x, p.y);
+    fctx.rotate(p.rot);
+    fctx.drawImage(iconSprite(p.v), -p.size / 2, -p.size / 2, p.size, p.size);
+    fctx.restore();
+  });
+
+  // 칭찬 문구
+  texts.forEach(t => {
+    const pop = t.life > 0.85 ? 0.5 + (1 - t.life) / 0.15 * 0.6 : 1.1 - (0.85 - t.life) * 0.15;
+    const size = (t.big ? 44 : 36) * pop;
+    fctx.save();
+    fctx.globalAlpha = Math.min(1, t.life * 2.5);
+    fctx.textAlign = 'center';
+    fctx.textBaseline = 'middle';
+    fctx.font = `900 ${size}px "Segoe UI", "Malgun Gothic", sans-serif`;
+    const g = fctx.createLinearGradient(0, t.y - size / 2, 0, t.y + size / 2);
+    g.addColorStop(0, t.colors[0]);
+    g.addColorStop(1, t.colors[1]);
+    fctx.lineWidth = 6;
+    fctx.strokeStyle = 'rgba(0,0,0,0.7)';
+    fctx.strokeText(t.text, t.x, t.y);
+    fctx.fillStyle = g;
+    fctx.fillText(t.text, t.x, t.y);
+    if (t.sub) {
+      fctx.font = `800 ${size * 0.55}px "Segoe UI", sans-serif`;
+      fctx.lineWidth = 4;
+      fctx.strokeText(t.sub, t.x, t.y + size * 0.85);
+      fctx.fillStyle = '#fff';
+      fctx.fillText(t.sub, t.x, t.y + size * 0.85);
+    }
+    fctx.restore();
+  });
+}
+
+/* ---------- 메인 루프 ---------- */
+function update(time = 0) {
+  const delta = Math.min(50, time - lastTime);
+  lastTime = time;
+  const slow = slowUntil > performance.now();
+  if (!gameOver && !paused && piece) {
+    handleHeldKeys(delta);
+    if (piece && !gameOver) {
+      dropCounter += delta;
+      if (dropCounter > (slow ? dropInterval * 2.5 : dropInterval)) {
+        if (!collides(piece.shape, piece.x, piece.y + 1)) piece.y++;
+        else lockPiece();
+        dropCounter = 0;
+      }
+    }
+  }
+  if (!gameOver && !paused) {
+    if (!slow) riseTimer += delta;
+    if (riseTimer >= riseInterval()) { riseTimer = 0; riseUp(); }
+  }
+  if (paused) slowUntil += delta; // 일시정지 동안 슬로우 시간이 줄지 않도록
+  if (!paused) updateFx(delta / 16.67);
+  updateSideStatus();
+  drawSnow(Math.max(0, delta) / 16.67);
+  draw();
+  drawFx();
+  requestAnimationFrame(update);
+}
+
+/* ---------- 키 입력 (직접 반복 처리해서 빠르게 반응) ---------- */
+function handleHeldKeys(delta) {
+  // 좌우: 처음 한 칸은 즉시, DAS 이후 ARR 간격으로 연속 이동
+  const dir = lastDir === -1 && held.left ? -1 : lastDir === 1 && held.right ? 1 : held.left ? -1 : held.right ? 1 : 0;
+  if (dir) {
+    dasTimer += delta;
+    if (dasTimer >= DAS) {
+      arrTimer += delta;
+      while (arrTimer >= ARR) { move(dir); arrTimer -= ARR; }
+    }
+  }
+  // ↓: 누르고 있는 동안 빠르게 내려감 (바닥에 닿으면 멈추고 잠깐 뒤 고정)
+  if (held.down) {
+    softTimer += delta;
+    while (softTimer >= SOFT_DROP) {
+      softTimer -= SOFT_DROP;
+      if (!collides(piece.shape, piece.x, piece.y + 1)) { piece.y++; score += 1; dropCounter = 0; }
+      else break;
+    }
+    updateHUD();
+  }
+}
+
+function setPauseUI() {
+  const btn = document.getElementById('pauseBtn');
+  btn.textContent = paused ? '▶ 계속하기' : '⏸ 일시정지';
+  btn.classList.toggle('on', paused);
+  if (paused) {
+    document.getElementById('ovTitle').textContent = 'PAUSED';
+    document.getElementById('ovText').textContent = '버튼이나 P 키로 계속하기';
+    document.getElementById('restartBtn').style.display = 'none';
+    overlay.classList.add('show');
+  } else if (!gameOver) {
+    overlay.classList.remove('show');
+  }
+}
+
+function togglePause() {
+  if (gameOver) return;
+  paused = !paused;
+  held.left = held.right = held.down = false;
+  setPauseUI();
+}
+
+const KEY_DIR = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down' };
+
+document.addEventListener('keydown', e => {
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return; // 브라우저 자동 반복은 무시 (직접 처리)
+  if (e.code === 'KeyP') return togglePause();
+  if (gameOver || paused) {
+    if (gameOver && e.code === 'Enter') start();
+    return;
+  }
+  if (KEY_DIR[e.code]) held[KEY_DIR[e.code]] = true;
+  if (!piece) return;
+  switch (e.code) {
+    case 'ArrowLeft':  lastDir = -1; dasTimer = 0; arrTimer = 0; move(-1); break;
+    case 'ArrowRight': lastDir = 1;  dasTimer = 0; arrTimer = 0; move(1); break;
+    case 'ArrowUp': tryRotate(); break;
+    case 'ArrowDown': softTimer = 0; softDrop(); break;
+    case 'Space': hardDrop(); break;
+  }
+  updateHUD();
+});
+
+document.addEventListener('keyup', e => {
+  if (KEY_DIR[e.code]) held[KEY_DIR[e.code]] = false;
+  if ((e.code === 'ArrowLeft' && lastDir === -1 && held.right) || (e.code === 'ArrowRight' && lastDir === 1 && held.left)) {
+    // 반대쪽 키를 아직 누르고 있으면 그쪽으로 바로 이어서 이동
+    lastDir = -lastDir; dasTimer = 0; arrTimer = 0;
+  }
+});
+
+// 창 밖으로 포커스가 나가면 눌림 상태 초기화
+addEventListener('blur', () => { held.left = held.right = held.down = false; });
+
+document.getElementById('restartBtn').addEventListener('click', start);
+document.getElementById('pauseBtn').addEventListener('click', e => {
+  e.currentTarget.blur(); // 스페이스바가 버튼을 다시 누르지 않도록
+  if (gameOver) return start();
+  togglePause();
+});
+
+function start() {
+  grid = emptyGrid();
+  bag = [];
+  score = 0; lines = 0; level = 1;
+  dropInterval = 650; dropCounter = 0;
+  riseTimer = 0; slowUntil = 0;
+  gameOver = false; paused = false;
+  held.left = held.right = held.down = false;
+  overlay.classList.remove('show');
+  setPauseUI();
+  document.activeElement && document.activeElement.blur(); // 스페이스바가 버튼을 다시 누르지 않도록
+  nextShape = makeShape();
+  spawn();
+  updateHUD();
+}
+
+start();
+lastTime = performance.now();
+requestAnimationFrame(update);
+</script>
+</body>
+</html>
