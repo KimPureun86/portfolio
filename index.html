@@ -4,6 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pureun Kim — 3D Web Portfolio</title>
+<!-- 📱 스마트폰 홈 화면 아이콘 · 앱처럼 열기 -->
+<meta name="theme-color" content="#0a0d14">
+<meta name="description" content="브라우저에서 바로 걷는 3D 세계 — Pureun Kim의 인터랙티브 웹 작품 포트폴리오">
+<meta name="apple-mobile-web-app-title" content="Pureun Kim">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/png" sizes="192x192" href="images/icon-192.png">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Passero+One&family=Noto+Sans+KR:wght@400;500;600;700&family=Sometype+Mono:wght@500&display=swap" rel="stylesheet">
@@ -308,6 +318,30 @@
     .grid { grid-template-columns: 1fr; }
     .section-head .sub { display: none; }
   }
+  /* ── 📱 폰으로 열기 (컴퓨터 화면에서만 보이는 QR 코드) ── */
+  .phone-qr { position: fixed; right: 24px; bottom: 24px; z-index: 50; }
+  .phone-qr summary {
+    list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+    min-height: 44px; padding: 0 18px; border-radius: 999px;
+    background: var(--surface-mid); color: var(--on-surface); border: 1px solid var(--outline-variant);
+    font: 600 14px/20px var(--font-body); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    transition: border-color 180ms var(--ease), color 180ms var(--ease), box-shadow 180ms var(--ease);
+  }
+  .phone-qr summary::-webkit-details-marker { display: none; }
+  .phone-qr summary:hover, .phone-qr[open] summary { border-color: var(--primary); color: var(--primary); box-shadow: 0 0 20px rgba(var(--glow), 0.3); }
+  .phone-qr summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .qr-card {
+    position: absolute; right: 0; bottom: 56px; width: 256px; padding: 16px; border-radius: 16px; text-align: center;
+    background: var(--surface-mid); border: 1px solid var(--primary); box-shadow: 0 0 24px rgba(var(--glow), 0.22), 0 16px 40px rgba(0, 0, 0, 0.5);
+    animation: pop .2s ease-out;
+  }
+  .qr-card img { display: block; margin: 0 auto; width: 200px; height: 200px; border-radius: 10px; background: #fff; }
+  .qr-card p { margin-top: 12px; font-size: 14px; line-height: 20px; font-weight: 600; }
+  .qr-card .mono { display: block; margin-top: 4px; color: var(--secondary); white-space: nowrap; font-size: 11px; }
+  @media (max-width: 860px), (pointer: coarse) {
+    .phone-qr { display: none; }  /* 폰에서는 이미 열려 있으니 숨김 */
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .firefly { animation: none; }
     html { scroll-behavior: auto; }
@@ -511,6 +545,16 @@
     </nav>
   </div>
 </footer>
+
+<!-- 📱 폰으로 열기: 컴퓨터로 보던 사람이 QR을 찍어 바로 폰에서 열 수 있어요 -->
+<details class="phone-qr">
+  <summary>📱 폰으로 열기</summary>
+  <div class="qr-card">
+    <img src="images/qr-portfolio.svg" alt="포트폴리오 주소 QR 코드" width="200" height="200">
+    <p>폰 카메라로 찍으면 바로 열려요</p>
+    <span class="mono">kimpureun86.github.io/portfolio</span>
+  </div>
+</details>
 
 <script>
   // ── 방명록 (localStorage 저장 · 기존 index.html과 같은 저장소 사용) ──
